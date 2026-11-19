@@ -1,0 +1,25 @@
+[project]
+name = "protein-backbone-mcts"
+version = "0.0.0"
+description = "Host-side replica of the protein-backbone-MCTS.sif Python environment"
+requires-python = ">=3.8,<3.9"
+dependencies = [
+    # versions taken from /opt/conda/envs/env inside protein-backbone-MCTS.sif
+    "numpy==1.19.1",
+    "pandas==1.1.5",
+    "scipy==1.5.2",
+    "scikit-learn==0.23.2",
+    "matplotlib==3.1.3",
+    "seaborn==0.10.1",
+    "h5py==2.10.0",
+    "numba==0.52.0",
+    "Localization==0.1.7",
+    "Shapely==1.7.0",          # required by Localization
+    "getpy==0.14.2",           # sif image had 0.14.1, wheel no longer distributed on PyPI
+    "xbin==0.1.7",             # sdist only, builds a small C++ extension
+    "homog==0.1.14",           # superseded at runtime by vendor/env/site-packages/homog
+    "trimesh==3.9.12",         # mesh I/O for the vendor/env/site-packages/pymesh shim
+]
+
+[tool.uv]
+package = false
