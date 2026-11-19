@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pymesh"
+version = "0.0.0"
+description = "Minimal stand-in for PyMesh: load_mesh/form_mesh/save_mesh_raw/compute_winding_number on top of trimesh"
+requires-python = ">=3.8"
+dependencies = ["numpy", "trimesh"]
+
+[tool.setuptools]
+packages = ["pymesh"]

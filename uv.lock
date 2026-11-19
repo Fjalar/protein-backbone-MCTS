@@ -35,6 +35,27 @@ wheels = [
 ]
 
 [[package]]
+name = "getpy-motif"
+version = "0.0.0"
+source = { editable = "vendor/getpy_motif" }
+dependencies = [
+    { name = "getpy" },
+    { name = "npose" },
+    { name = "numba" },
+    { name = "numpy" },
+    { name = "xbin" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "getpy" },
+    { name = "npose" },
+    { name = "numba" },
+    { name = "numpy" },
+    { name = "xbin" },
+]
+
+[[package]]
 name = "h5py"
 version = "2.10.0"
 source = { registry = "https://pypi.org/simple" }
@@ -53,12 +74,17 @@ wheels = [
 [[package]]
 name = "homog"
 version = "0.1.14"
-source = { registry = "https://pypi.org/simple" }
+source = { editable = "vendor/homog" }
 dependencies = [
+    { name = "numba" },
     { name = "numpy" },
-    { name = "traitlets" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/8f/6d/777b9b94d89e9c80d1e4a0de3594e905a004614dae28184305ec17e34f00/homog-0.1.14.tar.gz", hash = "sha256:9e267deeef8674a81d2e30529ce61492043ff3143cd569cf03f40014a957ad7b", size = 21300, upload-time = "2018-07-23T21:21:30.9Z" }
+
+[package.metadata]
+requires-dist = [
+    { name = "numba" },
+    { name = "numpy" },
+]
 
 [[package]]
 name = "joblib"
@@ -140,6 +166,23 @@ wheels = [
 ]
 
 [[package]]
+name = "npose"
+version = "1.0"
+source = { editable = "vendor/npose" }
+dependencies = [
+    { name = "numba" },
+    { name = "numpy" },
+    { name = "silent-tools" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "numba" },
+    { name = "numpy" },
+    { name = "silent-tools" },
+]
+
+[[package]]
 name = "numba"
 version = "0.52.0"
 source = { registry = "https://pypi.org/simple" }
@@ -198,17 +241,22 @@ version = "0.0.0"
 source = { virtual = "." }
 dependencies = [
     { name = "getpy" },
+    { name = "getpy-motif" },
     { name = "h5py" },
     { name = "homog" },
     { name = "localization" },
     { name = "matplotlib" },
+    { name = "npose" },
     { name = "numba" },
     { name = "numpy" },
     { name = "pandas" },
+    { name = "pymesh" },
+    { name = "rl-tree" },
     { name = "scikit-learn" },
     { name = "scipy" },
     { name = "seaborn" },
     { name = "shapely" },
+    { name = "silent-tools" },
     { name = "trimesh" },
     { name = "xbin" },
 ]
@@ -216,17 +264,22 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "getpy", specifier = "==0.14.2" },
+    { name = "getpy-motif", editable = "vendor/getpy_motif" },
     { name = "h5py", specifier = "==2.10.0" },
-    { name = "homog", specifier = "==0.1.14" },
+    { name = "homog", editable = "vendor/homog" },
     { name = "localization", specifier = "==0.1.7" },
     { name = "matplotlib", specifier = "==3.1.3" },
+    { name = "npose", editable = "vendor/npose" },
     { name = "numba", specifier = "==0.52.0" },
     { name = "numpy", specifier = "==1.19.1" },
     { name = "pandas", specifier = "==1.1.5" },
+    { name = "pymesh", editable = "vendor/pymesh" },
+    { name = "rl-tree", editable = "vendor/rl_tree" },
     { name = "scikit-learn", specifier = "==0.23.2" },
     { name = "scipy", specifier = "==1.5.2" },
     { name = "seaborn", specifier = "==0.10.1" },
     { name = "shapely", specifier = "==1.7.0" },
+    { name = "silent-tools", editable = "vendor/silent_tools" },
     { name = "trimesh", specifier = "==3.9.12" },
     { name = "xbin", specifier = "==0.1.7" },
 ]
@@ -238,6 +291,21 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/cc/f0/35145a3c3baffeef55d4b8324caa33abaa8fa56ab345ecd4b2211d09163e/pybind11-3.0.4.tar.gz", hash = "sha256:3286b59c8a774b9ee650169302dd5a4eedc30a8617905a0560dd8ee44775130c", size = 589533, upload-time = "2026-04-19T03:08:15.925Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/b3/06/c3a23c9a0263b136c519f033a58d4641e73065fefc7754e9667ec206d992/pybind11-3.0.4-py3-none-any.whl", hash = "sha256:961720ee652da51d531b7b2451a6bd2bc042b0106e6d9baa48ecb7d58034ce63", size = 314166, upload-time = "2026-04-19T03:08:14.091Z" },
+]
+
+[[package]]
+name = "pymesh"
+version = "0.0.0"
+source = { editable = "vendor/pymesh" }
+dependencies = [
+    { name = "numpy" },
+    { name = "trimesh" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "numpy" },
+    { name = "trimesh" },
 ]
 
 [[package]]
@@ -269,6 +337,25 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/f5/b0/168030b0bfcc334cf09fa3313afdb888d892c8a0027324683d1de0ec277e/pytz-2026.6.tar.gz", hash = "sha256:3b0fc2727707663d6e517936f444fd8a8b240f1fc32f4bf7ee03274245945284", size = 318520, upload-time = "2026-10-29T09:05:47.011Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/b6/25/564f3fc5b70c1398d706c51f2b1470d0ea0b1b2f96fee67877b6f5bdf3b6/pytz-2026.6-py2.py3-none-any.whl", hash = "sha256:7fed3fee8fd6bd4a2b7b75a8d56021d0624127bf69bd5691f115db929ac570b3", size = 506321, upload-time = "2026-10-29T09:05:45.14Z" },
+]
+
+[[package]]
+name = "rl-tree"
+version = "0.0.0"
+source = { editable = "vendor/rl_tree" }
+dependencies = [
+    { name = "getpy-motif" },
+    { name = "npose" },
+    { name = "numba" },
+    { name = "numpy" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "getpy-motif" },
+    { name = "npose" },
+    { name = "numba" },
+    { name = "numpy" },
 ]
 
 [[package]]
@@ -340,6 +427,21 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/da/93/da69f1f278c02b4dfcf27b33e36bed43d2a6c8213d57b9a21840af4a407a/Shapely-1.7.0-cp38-cp38-manylinux1_x86_64.whl", hash = "sha256:2154b9f25c5f13785cb05ce80b2c86e542bc69671193743f29c9f4c791c35db3", size = 1820239, upload-time = "2020-01-28T17:25:08.933Z" },
     { url = "https://files.pythonhosted.org/packages/87/f9/cd8c264b4243b8c1d490359a1f11e1de1fc7adba67b3731677a75fa90298/Shapely-1.7.0-cp38-cp38-win32.whl", hash = "sha256:f7eb83fb36755edcbeb76fb367104efdf980307536c38ef610cb2e1a321defe0", size = 895458, upload-time = "2020-01-28T17:26:28.4Z" },
     { url = "https://files.pythonhosted.org/packages/d5/34/2ba705629c3c7a6afbf3247d044d5e795b100aa5ac9593975edeb8be374c/Shapely-1.7.0-cp38-cp38-win_amd64.whl", hash = "sha256:3793b09cbd86fe297193b365cbaf58b2f7d1ddeb273213185b2ddbab360e54ae", size = 1014922, upload-time = "2020-01-28T17:26:35.202Z" },
+]
+
+[[package]]
+name = "silent-tools"
+version = "1.0.1"
+source = { editable = "vendor/silent_tools" }
+dependencies = [
+    { name = "numba" },
+    { name = "numpy" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "numba" },
+    { name = "numpy" },
 ]
 
 [[package]]

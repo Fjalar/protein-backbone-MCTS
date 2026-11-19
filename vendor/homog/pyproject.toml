@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "homog"
+version = "0.1.14"
+description = "Homogeneous transformation helpers (image's copy, with the two guvectorize calls disabled)"
+requires-python = ">=3.8"
+dependencies = ["numpy", "numba"]
+
+[project.urls]
+Homepage = "https://github.com/bcov77/homog"
+
+[tool.setuptools]
+packages = ["homog"]

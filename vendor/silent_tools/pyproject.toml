@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "silent-tools"
+version = "1.0.1"
+description = "Python routines to deal with Rosetta silent files that don't require pyrosetta"
+requires-python = ">=3.8"
+dependencies = ["numpy", "numba"]
+
+[project.urls]
+Homepage = "https://github.com/bcov77/silent_tools"
+
+[tool.setuptools]
+py-modules = ["silent_tools"]

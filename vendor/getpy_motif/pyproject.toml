@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "getpy-motif"
+version = "0.0.0"
+description = "Motif hash tables keyed by phi/psi in 1.0_15_-1.0_H-H flavour (future_motif_hash)"
+requires-python = ">=3.8"
+dependencies = ["numpy", "numba", "getpy", "xbin", "npose"]
+
+[tool.setuptools]
+py-modules = ["future_motif_hash"]
+
+# The ~110 MB dumps in data/ are not packaged: installs are editable, so
+# future_motif_hash.py resolves them relative to its own file.

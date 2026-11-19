@@ -19,3 +19,6 @@ outputs/build_*.pdb
 wnum_hash.pkl
 build_vol.obj
 scratch/*.log
+
+# build artifacts from installing the vendored trees as editable local packages
+*.egg-info/

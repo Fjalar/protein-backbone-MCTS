@@ -55,7 +55,7 @@ reload(nu)
 
 
 
-zero_ih = nu.npose_from_file('vendor/env/rl_tree_source/zero_ih_long.pdb')
+zero_ih = nu.npose_from_file('vendor/rl_tree/data/zero_ih_long.pdb')
 
 def save_obj(obj, name):
     with open(name + '.pkl', 'wb') as f:
@@ -78,7 +78,7 @@ def icosahedral_op(pt_set,icosa_xform_set=icosa_xforms): # icosahedral symmetry 
     return np.concatenate(tuple(i_out))
 
 
-rr = np.load('vendor/env/rl_tree_source/all_loops_bCov.npz', allow_pickle=True)
+rr = np.load('vendor/rl_tree/data/all_loops_bCov.npz', allow_pickle=True)
 all_loops = [rr[f] for f in rr.files][0]
     
 
@@ -816,7 +816,7 @@ class tree_builder():
 # save_obj(binned_loops,'binned_loops_no0')
 
 # loading binned loops from .pkl file
-binned_loops = load_obj('vendor/env/rl_tree_source/binned_loops_no0')
+binned_loops = load_obj('vendor/rl_tree/data/binned_loops_no0')
 
 # build_mesh = '../build_vol.obj'
 

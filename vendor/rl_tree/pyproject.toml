@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rl-tree"
+version = "0.0.0"
+description = "Motif/MCTS helpers used by the cage and shape-filling scripts (motif_stuff2, sasa_util_eff, RL_tree_v*)"
+requires-python = ">=3.8"
+dependencies = ["numpy", "numba", "npose", "getpy-motif"]
+
+[tool.setuptools]
+py-modules = ["motif_stuff2", "sasa_util_eff"]

@@ -15,11 +15,26 @@ dependencies = [
     "numba==0.52.0",
     "Localization==0.1.7",
     "Shapely==1.7.0",          # required by Localization
-    "getpy==0.14.2",           # sif image had 0.14.1, wheel no longer distributed on PyPI
+    "getpy==0.14.2",           # image has 0.14.1; 0.14.2 is what PyPI still ships wheels for
     "xbin==0.1.7",             # sdist only, builds a small C++ extension
-    "homog==0.1.14",           # superseded at runtime by vendor/env/site-packages/homog
-    "trimesh==3.9.12",         # mesh I/O for the vendor/env/site-packages/pymesh shim
+    "trimesh==3.9.12",         # mesh I/O for the pymesh shim
+    # code taken out of the image, installed from vendor/ (see vendor/README.md)
+    "npose",
+    "silent-tools",
+    "getpy-motif",
+    "rl-tree",
+    "homog",                   # local copy overrides PyPI's 0.1.14 (it is patched)
+    "pymesh",                  # PyMesh itself is cp36-only and not on PyPI
 ]
 
 [tool.uv]
+# Not a distributable package, just an environment.
 package = false
+
+[tool.uv.sources]
+npose = { path = "vendor/npose", editable = true }
+silent-tools = { path = "vendor/silent_tools", editable = true }
+getpy-motif = { path = "vendor/getpy_motif", editable = true }
+rl-tree = { path = "vendor/rl_tree", editable = true }
+homog = { path = "vendor/homog", editable = true }
+pymesh = { path = "vendor/pymesh", editable = true }

@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "npose"
+version = "1.0"
+description = "A lightning fast way to deal with pdb backbones"
+license = { text = "MIT" }
+authors = [{ name = "Brian Coventry", email = "bcoventry77@gmail.com" }]
+requires-python = ">=3.8"
+dependencies = ["numpy", "numba", "silent-tools"]
+
+[project.urls]
+Homepage = "https://github.com/bcov77/npose"
+
+[tool.setuptools]
+# `npose_util_pyrosetta` is not vendored: it needs PyRosetta, which the image
+# does not contain either (see vendor/README.md).
+packages = ["npose_util", "voxel_array"]
