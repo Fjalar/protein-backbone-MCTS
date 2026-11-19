@@ -1,0 +1,21 @@
+# uv environment
+.venv/
+
+# the container image itself (4.65 GiB, too large for git) - provenance is
+# recorded in vendor/README.md; everything runnable lives in vendor/env/
+vendor/protein-backbone-MCTS.sif
+
+# bytecode + numba caches written next to the sources when the scripts run
+__pycache__/
+*.pyc
+
+# squashfs tail copy of the .sif and listings derived from it (see vendor/README.md)
+scratch/img.sqfs
+scratch/tree.txt
+scratch/numba_cache/
+
+# artifacts produced by the sampling scripts
+outputs/build_*.pdb
+wnum_hash.pkl
+build_vol.obj
+scratch/*.log

@@ -1,0 +1,22 @@
+--- getpy_motif/future_motif_hash.py
++++ getpy_motif/future_motif_hash.py
+@@ -14,13 +14,16 @@
+ 
+ motif_dict = getpy.Dict(np.dtype('uint64'), np.dtype('uint64'), 0)
+ # motif_dict.load("/home/bcov/from/derrick/getpy_motif/motif_dict_1.0_15_-1.0_H-H.dump")
+-keys = np.load(open("/opt/conda/envs/env/getpy_motif/motif_dict_1.0_15_-1.0_H-H_keys.dump", 'rb'), allow_pickle=False)
+-values = np.load(open("/opt/conda/envs/env/getpy_motif/motif_dict_1.0_15_-1.0_H-H_values.dump", 'rb'), allow_pickle=False)
++_HERE = os.path.dirname(os.path.abspath(__file__))
++_DICT = os.path.join(_HERE, "motif_dict_1.0_15_-1.0_H-H")
++_ARRAY = os.path.join(_HERE, "motif_array_1.0_15_-1.0_H-H.dump")
++keys = np.load(open(_DICT + "_keys.dump", 'rb'), allow_pickle=False)
++values = np.load(open(_DICT + "_values.dump", 'rb'), allow_pickle=False)
+ motif_dict[keys] = values
+ del keys
+ del values
+ 
+-motif_masks = np.load(open("/opt/conda/envs/env/getpy_motif/motif_array_1.0_15_-1.0_H-H.dump", 'rb'), allow_pickle=False)
++motif_masks = np.load(open(_ARRAY, 'rb'), allow_pickle=False)
+ 
+ binner = xbin.XformBinner(1.0, 15, 512)
+ 
