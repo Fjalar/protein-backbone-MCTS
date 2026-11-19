@@ -1,8 +1,13 @@
 #!/usr/bin/env python
 # coding: utf-8
 
-import sys
+# In[1]:
 
+
+#!/usr/bin/env python
+# coding: utf-8
+
+import sys
 
 from math import cos,sin,tan,asin,acos,radians,sqrt,degrees,atan,atan2,copysign,exp
 from math import pi as mPI
@@ -19,7 +24,6 @@ import pandas as pd
 import itertools
 import operator
 from functools import reduce
-import pickle
 from sklearn.cluster import KMeans
 import scipy
 from scipy.stats import norm
@@ -51,65 +55,24 @@ import voxel_array
 import npose_util as nu
 
 from importlib import reload
+
+from protein_backbone_mcts.io import load_obj
+from protein_backbone_mcts.geometry import align_loop, extend_helix, get_avg_sc_neighbors, euler_to_R
+from protein_backbone_mcts.symmetry import icosahedral_op
+
 reload(nu)
 
 
+# In[90]:
+
+icos_matrices = load_obj('xforms/O_matrices')
+icosa_xforms = [np.append(x,np.array([[0,0,0,1]])).reshape(4,4) for x in icos_matrices]
 
 zero_ih = nu.npose_from_file('vendor/rl_tree/data/zero_ih_long.pdb')
-
-def save_obj(obj, name):
-    with open(name + '.pkl', 'wb') as f:
-        pickle.dump(obj, f, pickle.HIGHEST_PROTOCOL)
-
-def load_obj(name ):
-    with open(name + '.pkl', 'rb') as f:
-        return pickle.load(f)
-
-
-icosa_xforms = load_obj('xforms/icosa_xforms')
-icos_matrices = [x[:3] for x in icosa_xforms]
-
-def icosahedral_op(pt_set,icosa_xform_set=icosa_xforms): # icosahedral symmetry operations
-
-    i_out = []
-    for xform in icosa_xform_set:
-        i_out.append(nu.xform_npose(xform, pt_set))
-    
-    return np.concatenate(tuple(i_out))
 
 
 rr = np.load('vendor/rl_tree/data/all_loops_bCov.npz', allow_pickle=True)
 all_loops = [rr[f] for f in rr.files][0]
-    
-
-def align_loop(build, end, loop):
-    # returns loop aligned to assigned end of build
-    tpose1 = nu.tpose_from_npose(loop)
-    tpose2 = nu.tpose_from_npose(build)
-    
-    itpose1 = np.linalg.inv(tpose1)
-    
-    if end == 'C': # C term addition
-        xform = tpose2[-1] @ itpose1[0]
-        aligned_npose1 = nu.xform_npose(xform, loop)
-        return aligned_npose1[5:]
-    
-    else: # N term addition
-        xform = tpose2[0] @ itpose1[-1]
-        aligned_npose1 = nu.xform_npose(xform, loop)
-        return aligned_npose1[:-5]
-    
-    
-def extend_helix(build, end, res):
-    
-    if end == 'C': # C term addition
-        ext = align_loop(build, 'C', zero_ih)
-        return ext[:(res*5)]
-    
-    else: # N term addition
-        # note: can't handle 0 ext, but doesn't need to
-        ext = align_loop(build, 'N', zero_ih)
-        return ext[-(res*5):]
 
 
 def check_hash(pt_set,wnum_hash): 
@@ -155,50 +118,6 @@ def check_clash(build_set, build_end, query_set, clash_threshold = 2.85, diamete
     return True
 
 
-def get_avg_sc_neighbors(ca_cb, care_mask):
-    
-    conevect = (ca_cb[:,1] - ca_cb[:,0] )
-
-    conevect /= 1.5
-
-    maxx = 11.3
-    max2 = maxx*maxx
-
-    neighs = np.zeros(len(ca_cb))
-
-    for i in range(len(ca_cb)):
-
-        if ( not care_mask[i] ):
-            continue
-        
-        vect = ca_cb[:,0] - ca_cb[i,1]
-        vect_length2 = np.sum( np.square( vect ), axis=-1 )
-
-        vect = vect[(vect_length2 < max2) & (vect_length2 > 4)]
-        vect_length2 = vect_length2[(vect_length2 < max2) & (vect_length2 > 4)]
-
-        vect_length = np.sqrt(vect_length2)
-        
-        vect = vect / vect_length[:,None]
-
-        dist_term = np.zeros(len(vect))
-        
-        for j in range(len(vect)):
-            if ( vect_length[j] < 7 ):
-                dist_term[j] = 1
-            elif (vect_length[j] > maxx ):
-                dist_term[j] = 0
-            else:
-                dist_term[j] = -0.23 * vect_length[j] + 2.6
-
-        angle_term = ( np.dot(vect, conevect[i] ) + 0.5 ) / 1.5
-        angle_term[angle_term < 0] = 0
-
-        neighs[i] = np.sum( dist_term * np.square( angle_term ) )
-
-    return neighs
-
-
 def fast_pore_score(bd):
     # most accurate yet -- max approximate percent volume filled for two atom bounded shell
     # use van der Waal radius for carbon (1.7 A) -- oxygen and nitrogen ~1.5, close enough
@@ -217,7 +136,7 @@ def fast_pore_score(bd):
 
         inds = np.array(nds*len(nds)).reshape(len(nds),len(nds))
         jnds = np.transpose(inds)
-        atoms_vols = 60 * (jnds-inds+1) * (4/3)*pi*c_vdw**3
+        atoms_vols = 24 * (jnds-inds+1) * (4/3)*pi*c_vdw**3 # change num for symmetry
 
         its = np.array(rads*len(rads)).reshape(len(rads),len(rads))
         jts = np.transpose(its)
@@ -241,7 +160,7 @@ def interchain_motif_score(input_pose,icosa_xform_set=icosa_xforms):
     # mask all self interactions
     
     # in motif score code, this appears to be 12 -- TEST
-    dist_threshold = 12
+    dist_threshold = 6
     
     whole = icosahedral_op(input_pose,icosa_xform_set)
     whole_reshape = whole.reshape(int(len(whole)/5),5,4)
@@ -367,12 +286,11 @@ def score_build(input_pose, input_ss=None, icosa_xform_set=icosa_xforms):
     return pc_scn, motif_score, pore_score, ic_ms, worst_helix, score_wt
 
 
-
 def test_builder(num_runs = 80000001):
     ct = 0
     while ct < num_runs:
 
-#         if ct % 1000 == 0 and len(g.builds) > 0:
+#         if ct % 250 == 0 and len(g.builds) > 0:
 #             series = [ind for ind,_ in enumerate(g.builds)]
 
 #             avg_lengths = []
@@ -524,7 +442,7 @@ class tree_builder():
         self.score_lists = [self.pc_scns,self.motif_scores,self.pore_scores,self.icm_scores,self.worst_helices,self.overall_scores]
         
         # general build params
-        self.max_rad = 75
+        self.max_rad = 65
         self.max_helix_length = 22
         self.min_helix_length = 9
         self.max_ext_length = self.max_helix_length - 4 # set by max helix length
@@ -632,9 +550,9 @@ class tree_builder():
                 
                 if choice_type == 'e':
                     if len(build_path) == 0: # stub must be 5 residues, so reduce extension by 1
-                        choice = extend_helix(build, choice_end, int(choice_num)-1)
+                        choice = extend_helix(build, choice_end, int(choice_num)-1, zero_ih)
                     else:
-                        choice = extend_helix(build, choice_end, int(choice_num))
+                        choice = extend_helix(build, choice_end, int(choice_num), zero_ih)
                     cc_build = build
                 else:
                     loop_index = int(random.random()*len(binned_loops[int(choice_num)]))
@@ -695,11 +613,11 @@ class tree_builder():
                         # remove loop, re-extend by loop cap helix residues
                         if prev_choice_end == 'C': 
                             cc_build = build[:-len(prev_choice)]
-                            build = np.append(cc_build,extend_helix(cc_build,'C',4),0)
+                            build = np.append(cc_build,extend_helix(cc_build,'C',4, zero_ih),0)
                             build_ss = build_ss[:-round(len(prev_choice)/5)] + 'H'*4
                         else:
                             cc_build = build[len(prev_choice):]
-                            build = np.append(extend_helix(cc_build,'N',4),cc_build,0)
+                            build = np.append(extend_helix(cc_build,'N',4, zero_ih),cc_build,0)
                             build_ss = 'H'*4 + build_ss[round(len(prev_choice)/5):]
                         build_path = build_path[:-2]
                         current_length = round(len(build)/5)
@@ -774,11 +692,11 @@ class tree_builder():
             # remove loop, re-extend by loop cap helix residues
             if prev_choice_end == 'C': 
                 cc_build = build[:-len(prev_choice)]
-                build = np.append(cc_build,extend_helix(cc_build,'C',4),0)
+                build = np.append(cc_build,extend_helix(cc_build,'C',4, zero_ih),0)
                 build_ss = build_ss[:-round(len(prev_choice)/5)] + 'H'*4
             else:
                 cc_build = build[len(prev_choice):]
-                build = np.append(extend_helix(cc_build,'N',4),cc_build,0)
+                build = np.append(extend_helix(cc_build,'N',4, zero_ih),cc_build,0)
                 build_ss = 'H'*4 + build_ss[round(len(prev_choice)/5):]
             build_path = build_path[:-2]
             current_length = round(len(build)/5)
@@ -857,28 +775,6 @@ def dump_holigomer(npose, chains, out_name):
         os.remove(dp)
 
 
-
-def euler_to_R(phi,theta,psi): # in radians
-    R_x = np.array([[1,         0,                  0     ],
-                    [0,         np.cos(phi), -np.sin(phi) ],
-                    [0,         np.sin(phi), np.cos(phi)  ]
-                    ])
-
-    R_y = np.array([[np.cos(theta),    0,      np.sin(theta)  ],
-                    [0,                1,      0              ],
-                    [-np.sin(theta),   0,      np.cos(theta)  ]
-                    ])
-
-    R_z = np.array([[np.cos(psi),    -np.sin(psi),    0],
-                    [np.sin(psi),    np.cos(psi),     0],
-                    [0,              0,               1]
-                    ])
-
-    R = np.dot(R_z, np.dot( R_y, R_x ))
-
-    return R
-
-
 # In[4]:
 
 
@@ -889,13 +785,13 @@ def closest_xforms(input_pose):
     # 12 seems to work too -- saw one clash violation at 11, haven't fully tested 12
     
         
-    whole = icosahedral_op(input_pose)
+    whole = icosahedral_op(input_pose, icosa_xforms)
     il = int(len(input_pose))
     centroid_1 = np.mean(input_pose,0)[:3]
     
     xform_dists = {}
 
-    for i in range(1,60):
+    for i in range(1,24): # change num for symmetry
         centroid_i = np.mean(whole[il*i:il*(i+1)],0)[:3]
         dist = np.linalg.norm(centroid_1 - centroid_i)
         xform_dists[i] = dist
@@ -915,7 +811,7 @@ def random_init_build(runs):
     while not final_run:
         
         # initialize with random origin, then pick random start
-        g.__init__(stub + [0,50,0,0], wnum_hash)
+        g.__init__(stub + [0,30,0,0], wnum_hash)
         start = False  
 
         while not start:
@@ -942,10 +838,10 @@ def random_init_build(runs):
             if check_hash(pot_start,g.wnum_hash):
 
                 # add reasonable short extension to check too
-                ext = extend_helix(pot_start, 'C', 5) # reasonable?
+                ext = extend_helix(pot_start, 'C', 5, zero_ih) # reasonable?
                 if check_hash(ext, g.wnum_hash):
             
-                    trial_build = icosahedral_op(np.concatenate((pot_start,ext)))
+                    trial_build = icosahedral_op(np.concatenate((pot_start,ext)), icosa_xforms)
                         
                     slice_pt = -(len(ext)+len(pot_start))
                     if check_clash(trial_build[:slice_pt],'C',trial_build[slice_pt:],clash_threshold=g.clash_threshold,diameter_threshold=g.diam_threshold,seq_buff=0):
@@ -963,7 +859,7 @@ def random_init_build(runs):
         g.stub = pot_start
         g.xforms = closest_xforms(g.stub)
         g.clashC_xforms = np.append(g.xforms[1:],[g.xforms[0]],0)
-
+        
         # test with x iterations to make sure builds are working
         test_iters = 500
         test_builder(num_runs = test_iters)
@@ -993,17 +889,17 @@ def random_init_build(runs):
 
                     pc_scn, motif_hits, pore_score, ic_ms, worst_hel, score_weight = score_build(bd,input_ss=bd_ss,icosa_xform_set=g.xforms)
 
-                    if pc_scn >= 0.2 and motif_hits >= 0.9 and pore_score >= 0.45 and ic_ms > 17 and worst_hel > 2.0:
-                        dump_holigomer(icosahedral_op(bd),60,f'outputs/build_{str(pc_scn)[:6]}_{str(motif_hits)[:4]}_{str(pore_score)[:6]}_{str(ic_ms)[:6]}_{str(worst_hel)[:4]}_{str(score_weight)[:8]}')
+                    if pc_scn >= 0.2 and motif_hits >= 0.9 and pore_score >= 0.3 and ic_ms > 10 and worst_hel > 2.0:
+                        dump_holigomer(icosahedral_op(bd, icosa_xforms),24,f'outputs/build_{str(pc_scn)[:6]}_{str(motif_hits)[:4]}_{str(pore_score)[:6]}_{str(ic_ms)[:6]}_{str(worst_hel)[:4]}_{str(score_weight)[:8]}')
                         dump_ct += 1
 
 tt = zero_ih.reshape(int(len(zero_ih)/5),5,4)
 stub = tt[7:10].reshape(15,4)
 ori_1res = tt[10:15].reshape(25,4)
 
-stub_radius = 60
+stub_radius = 50
 wnum_hash = []
-g = tree_builder(stub + [0,50,0,0], wnum_hash)
+g = tree_builder(stub + [0,30,0,0], wnum_hash)
 
 # can also use a mesh to get this
 maxs = [75,75,75]
@@ -1012,3 +908,4 @@ mins = [0,0,0]
 
 for _ in range(99999999):
     random_init_build(10000)
+

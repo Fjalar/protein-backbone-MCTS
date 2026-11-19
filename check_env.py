@@ -70,6 +70,17 @@ import motif_stuff2                                    # noqa: E402
 ok &= check('voxel_array module', lambda: voxel_array.__file__)
 ok &= check('npose_util module', lambda: nu.__file__)
 ok &= check('silent_tools module', lambda: silent_tools.__file__)
+import protein_backbone_mcts.io as pio                               # noqa: E402
+import protein_backbone_mcts.geometry as pgeom                       # noqa: E402
+import protein_backbone_mcts.symmetry as psym                        # noqa: E402
+ok &= check('protein_backbone_mcts modules', lambda: '%s -> %s' % (
+    pio.__file__, ', '.join(n for n in sorted(dir(pgeom) + dir(psym))
+                            if n in ('align_loop', 'extend_helix', 'get_avg_sc_neighbors',
+                                     'euler_to_R', 'icosahedral_op', 'c_op', 'save_obj', 'load_obj'))))
+ok &= check('extend_helix takes zero_ih', lambda: pgeom.extend_helix(
+    nu.npose_from_file(os.path.join(DATA, 'zero_ih_long.pdb'))[:35], 'C', 2,
+    nu.npose_from_file(os.path.join(DATA, 'zero_ih_long.pdb'))).shape)
+
 ok &= check('motif_stuff2 module', lambda: motif_stuff2.__file__)
 ok &= check('motif dumps (fmh)', lambda: 'motif_dict=%d masks=%s' % (
     len(motif_stuff2.fmh.motif_dict), motif_stuff2.fmh.motif_masks.shape))

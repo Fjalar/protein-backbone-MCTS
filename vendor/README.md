@@ -44,15 +44,20 @@ below.
 
 ```sh
 uv sync
-uv run I_cages.py                       # or O_cages/T_cages/C_sym/fill_shapes/pore_closure/quasisym_cages
+uv run scripts/I_cages.py               # or O_cages/T_cages/C_sym/fill_shapes/pore_closure/quasisym_cages
 uv run check_env.py                     # smoke test: imports everything, loads the data
 ```
+
+The sampler scripts live in `scripts/`; helpers that were byte-identical copies
+in all of them are in the `protein_backbone_mcts` package under `src/`
+(`protein_backbone_mcts.io`, `.geometry`, `.symmetry`).
 
 `matplotlibrc` (`backend: Agg`) is required: uv's CPython links `tkinter`
 statically, which makes matplotlib's TkAgg probe raise
 `module '_tkinter' has no attribute '__file__'`. The scripts are headless
 anyway. Run from the repository root — the scripts resolve `vendor/rl_tree/data/…`
-and write to `outputs/` and `scratch/` relative to the working directory.
+and write to `outputs/` and `scratch/` relative to the working directory
+(`uv run --directory <repo>` helps if you are elsewhere).
 
 Do not run Python scripts from *inside* `vendor/`: it would become `sys.path[0]`
 and the directories `npose/`, `silent_tools/`, `pymesh/`, `homog/` would shadow

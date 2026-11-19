@@ -1,3 +1,7 @@
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
 [project]
 name = "protein-backbone-mcts"
 version = "0.0.0"
@@ -26,10 +30,6 @@ dependencies = [
     "homog",                   # local copy overrides PyPI's 0.1.14 (it is patched)
     "pymesh",                  # PyMesh itself is cp36-only and not on PyPI
 ]
-
-[tool.uv]
-# Not a distributable package, just an environment.
-package = false
 
 [tool.uv.sources]
 npose = { path = "vendor/npose", editable = true }

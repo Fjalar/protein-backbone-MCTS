@@ -16,7 +16,6 @@ import pandas as pd
 import itertools
 import operator
 from functools import reduce
-import pickle
 from sklearn.cluster import KMeans
 import scipy
 from scipy import signal as scipysignal
@@ -56,20 +55,16 @@ import npose_util as nu
 
 from importlib import reload
 import pymesh
+
+from protein_backbone_mcts.io import load_obj
+from protein_backbone_mcts.geometry import align_loop, extend_helix, euler_to_R
+
 reload(nu)
 
 
 shape_path = sys.argv[1]
 
 zero_ih = nu.npose_from_file('vendor/rl_tree/data/zero_ih_long.pdb')
-
-def save_obj(obj, name):
-    with open(name + '.pkl', 'wb') as f:
-        pickle.dump(obj, f, pickle.HIGHEST_PROTOCOL)
-
-def load_obj(name ):
-    with open(name + '.pkl', 'rb') as f:
-        return pickle.load(f)
 
 
 def voxelize_mesh(mesh_path, buffer_dist): # can eventually add resolution if desired
@@ -122,37 +117,6 @@ def voxelize_mesh(mesh_path, buffer_dist): # can eventually add resolution if de
             
     return wh_min
 
-    
-    
-def align_loop(build, end, loop):
-    # returns loop aligned to assigned end of build
-    tpose1 = nu.tpose_from_npose(loop)
-    tpose2 = nu.tpose_from_npose(build)
-    
-    itpose1 = np.linalg.inv(tpose1)
-    
-    if end == 'C': # C term addition
-        xform = tpose2[-1] @ itpose1[0]
-        aligned_npose1 = nu.xform_npose(xform, loop)
-        return aligned_npose1[5:]
-    
-    else: # N term addition
-        xform = tpose2[0] @ itpose1[-1]
-        aligned_npose1 = nu.xform_npose(xform, loop)
-        return aligned_npose1[:-5]
-    
-    
-def extend_helix(build, end, res):
-    
-    if end == 'C': # C term addition
-        ext = align_loop(build, 'C', zero_ih)
-        return ext[:(res*5)]
-    
-    else: # N term addition
-        # note: can't handle 0 ext, but doesn't need to
-        ext = align_loop(build, 'N', zero_ih)
-        return ext[-(res*5):]
-
 
 def check_hash(pt_set,wnum_hash):
     
@@ -198,54 +162,9 @@ def check_clash(build_set, build_end, query_set, clash_threshold = 2.85, diamete
     return True
 
 
-def get_avg_sc_neighbors(ca_cb, care_mask):
-    
-    conevect = (ca_cb[:,1] - ca_cb[:,0] )
-
-    conevect /= 1.5
-
-    maxx = 11.3
-    max2 = maxx*maxx
-
-    neighs = np.zeros(len(ca_cb))
-
-    for i in range(len(ca_cb)):
-
-        if ( not care_mask[i] ):
-            continue
-        
-        vect = ca_cb[:,0] - ca_cb[i,1]
-        vect_length2 = np.sum( np.square( vect ), axis=-1 )
-
-        vect = vect[(vect_length2 < max2) & (vect_length2 > 4)]
-        vect_length2 = vect_length2[(vect_length2 < max2) & (vect_length2 > 4)]
-
-        vect_length = np.sqrt(vect_length2)
-        
-        vect = vect / vect_length[:,None]
-
-        dist_term = np.zeros(len(vect))
-        
-        for j in range(len(vect)):
-            if ( vect_length[j] < 7 ):
-                dist_term[j] = 1
-            elif (vect_length[j] > maxx ):
-                dist_term[j] = 0
-            else:
-                dist_term[j] = -0.23 * vect_length[j] + 2.6
-
-        angle_term = ( np.dot(vect, conevect[i] ) + 0.5 ) / 1.5
-        angle_term[angle_term < 0] = 0
-
-        neighs[i] = np.sum( dist_term * np.square( angle_term ) )
-
-    return neighs
-
-
 def score_build(input_pose, input_ss=None):
 
     return len(input_pose), (len(input_pose) / 5 ) / 1000
-
 
 
 def test_builder(num_runs = 80000001):
@@ -353,7 +272,6 @@ def test_builder(num_runs = 80000001):
         g.test_build()
         
         ct += 1
-
 
 
 class tree_builder():
@@ -478,9 +396,9 @@ class tree_builder():
                 
                 if choice_type == 'e':
                     if len(build_path) == 0: # stub must be 5 residues, so reduce extension by 1
-                        choice = extend_helix(build, choice_end, int(choice_num)-1)
+                        choice = extend_helix(build, choice_end, int(choice_num)-1, zero_ih)
                     else:
-                        choice = extend_helix(build, choice_end, int(choice_num))
+                        choice = extend_helix(build, choice_end, int(choice_num), zero_ih)
                     cc_build = build
                 else:
                     loop_index = int(random.random()*len(binned_loops[int(choice_num)]))
@@ -513,11 +431,11 @@ class tree_builder():
                         # remove loop, re-extend by loop cap helix residues
                         if prev_choice_end == 'C': 
                             cc_build = build[:-len(prev_choice)]
-                            build = np.append(cc_build,extend_helix(cc_build,'C',4),0)
+                            build = np.append(cc_build,extend_helix(cc_build,'C',4, zero_ih),0)
                             build_ss = build_ss[:-round(len(prev_choice)/5)] + 'H'*4
                         else:
                             cc_build = build[len(prev_choice):]
-                            build = np.append(extend_helix(cc_build,'N',4),cc_build,0)
+                            build = np.append(extend_helix(cc_build,'N',4, zero_ih),cc_build,0)
                             build_ss = 'H'*4 + build_ss[round(len(prev_choice)/5):]
                         build_path = build_path[:-2]
                         current_length = round(len(build)/5)
@@ -588,11 +506,11 @@ class tree_builder():
             # remove loop, re-extend by loop cap helix residues
             if prev_choice_end == 'C': 
                 cc_build = build[:-len(prev_choice)]
-                build = np.append(cc_build,extend_helix(cc_build,'C',4),0)
+                build = np.append(cc_build,extend_helix(cc_build,'C',4, zero_ih),0)
                 build_ss = build_ss[:-round(len(prev_choice)/5)] + 'H'*4
             else:
                 cc_build = build[len(prev_choice):]
-                build = np.append(extend_helix(cc_build,'N',4),cc_build,0)
+                build = np.append(extend_helix(cc_build,'N',4, zero_ih),cc_build,0)
                 build_ss = 'H'*4 + build_ss[round(len(prev_choice)/5):]
             build_path = build_path[:-2]
             current_length = round(len(build)/5)
@@ -647,30 +565,7 @@ binned_loops = load_obj('vendor/rl_tree/data/binned_loops_no0')
 # pymesh.save_mesh_raw("test_cube.obj",output_mesh.vertices, output_mesh.faces)
 
 
-
 wnum_hash = voxelize_mesh(shape_path, 0)
-
-
-def euler_to_R(phi,theta,psi): # in radians
-    R_x = np.array([[1,         0,                  0                   ],
-                    [0,         np.cos(phi), -np.sin(phi) ],
-                    [0,         np.sin(phi), np.cos(phi)  ]
-                    ])
-
-    R_y = np.array([[np.cos(theta),    0,      np.sin(theta)  ],
-                    [0,                     1,      0                   ],
-                    [-np.sin(theta),   0,      np.cos(theta)  ]
-                    ])
-
-    R_z = np.array([[np.cos(psi),    -np.sin(psi),    0],
-                    [np.sin(psi),    np.cos(psi),     0],
-                    [0,                     0,                      1]
-                    ])
-
-    R = np.dot(R_z, np.dot( R_y, R_x ))
-
-    return R
-
 
 
 def random_init_build(runs):
@@ -705,7 +600,7 @@ def random_init_build(runs):
             if check_hash(pot_start,g.wnum_hash):
 
                 # add reasonable short extension to check too
-                ext = extend_helix(pot_start, 'C', 10) # reasonable? 16 before, --> 12 for end helix fix
+                ext = extend_helix(pot_start, 'C', 10, zero_ih) # reasonable? 16 before, --> 12 for end helix fix
                 if check_hash(ext, g.wnum_hash):
 
                     # then go ahead with this starting point for a run
@@ -744,7 +639,6 @@ def random_init_build(runs):
 
                     nu.dump_npdb(bd,f'outputs/build_{shape_name}_{build_len}.pdb')
                     dump_ct += 1
-
 
 
 shape_name = sys.argv[1].split('/')[-1][:-4]

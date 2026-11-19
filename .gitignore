@@ -22,3 +22,6 @@ scratch/*.log
 
 # build artifacts from installing the vendored trees as editable local packages
 *.egg-info/
+
+# build output from `uv build`
+dist/

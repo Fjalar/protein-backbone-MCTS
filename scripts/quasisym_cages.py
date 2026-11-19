@@ -18,7 +18,6 @@ import pandas as pd
 import itertools
 import operator
 from functools import reduce
-import pickle
 from sklearn.cluster import KMeans
 import scipy
 from scipy.stats import norm
@@ -50,64 +49,44 @@ import voxel_array
 import npose_util as nu
 
 from importlib import reload
+
+from protein_backbone_mcts.io import load_obj
+from protein_backbone_mcts.geometry import align_loop, extend_helix, get_avg_sc_neighbors, euler_to_R
+from protein_backbone_mcts.symmetry import icosahedral_op
+
 reload(nu)
+    
+def xforms_from_file(path):
+    
+    arr = []
+    tform = []
+    count = 0
+    
+    with open(path,'r') as file:
+        for line in file:
+            line1 = line.replace('[','').replace(']','').split(' ')
+            line1 = [x for x in line1 if x != '' and x != '\n']
+            line1 = [float(x.replace('\n','')) for x in line1]
+            if len(line1) == 3:
+                line1.append(0)
+                tform.append(line1)
+                count += 1
+            if count == 3:
+                arr.append(tform)
+                count = 0
+                tform = []
+                
+    return np.array(arr)
 
 
-
-def save_obj(obj, name):
-    with open(name + '.pkl', 'wb') as f:
-        pickle.dump(obj, f, pickle.HIGHEST_PROTOCOL)
-
-def load_obj(name ):
-    with open(name + '.pkl', 'rb') as f:
-        return pickle.load(f)
-
-icos_matrices = load_obj('xforms/T_matrices')
+icos_matrices = xforms_from_file(sys.argv[1])
 icosa_xforms = [np.append(x,np.array([[0,0,0,1]])).reshape(4,4) for x in icos_matrices]
 
 zero_ih = nu.npose_from_file('vendor/rl_tree/data/zero_ih_long.pdb')
 
-def icosahedral_op(pt_set,icosa_xform_set=icosa_xforms): # icosahedral symmetry operations
-
-    i_out = []
-    for xform in icosa_xform_set:
-        i_out.append(nu.xform_npose(xform, pt_set))
-    
-    return np.concatenate(tuple(i_out))
-
 
 rr = np.load('vendor/rl_tree/data/all_loops_bCov.npz', allow_pickle=True)
 all_loops = [rr[f] for f in rr.files][0]
-    
-
-def align_loop(build, end, loop):
-    # returns loop aligned to assigned end of build
-    tpose1 = nu.tpose_from_npose(loop)
-    tpose2 = nu.tpose_from_npose(build)
-    
-    itpose1 = np.linalg.inv(tpose1)
-    
-    if end == 'C': # C term addition
-        xform = tpose2[-1] @ itpose1[0]
-        aligned_npose1 = nu.xform_npose(xform, loop)
-        return aligned_npose1[5:]
-    
-    else: # N term addition
-        xform = tpose2[0] @ itpose1[-1]
-        aligned_npose1 = nu.xform_npose(xform, loop)
-        return aligned_npose1[:-5]
-    
-    
-def extend_helix(build, end, res):
-    
-    if end == 'C': # C term addition
-        ext = align_loop(build, 'C', zero_ih)
-        return ext[:(res*5)]
-    
-    else: # N term addition
-        # note: can't handle 0 ext, but doesn't need to
-        ext = align_loop(build, 'N', zero_ih)
-        return ext[-(res*5):]
 
 
 def check_hash(pt_set,wnum_hash): 
@@ -125,7 +104,7 @@ def check_hash(pt_set,wnum_hash):
     return True
 
 
-def check_clash(build_set, build_end, query_set, clash_threshold = 2.85, diameter_threshold = 999,seq_buff=5):
+def check_clash(build_set, build_end, query_set, clash_threshold = 2.85, diameter_threshold = 999, seq_buff=5):
     if len(build_set) == 0 or len(query_set) == 0:
         return True
 
@@ -152,49 +131,14 @@ def check_clash(build_set, build_end, query_set, clash_threshold = 2.85, diamete
     
     return True
 
+def check_clash_basic(build_set, query_set, clash_threshold = 2.85):
 
-def get_avg_sc_neighbors(ca_cb, care_mask):
+    axa = scipy.spatial.distance.cdist(build_set,query_set)
+
+    if np.min(axa) < clash_threshold: # clash condition
+        return False
     
-    conevect = (ca_cb[:,1] - ca_cb[:,0] )
-
-    conevect /= 1.5
-
-    maxx = 11.3
-    max2 = maxx*maxx
-
-    neighs = np.zeros(len(ca_cb))
-
-    for i in range(len(ca_cb)):
-
-        if ( not care_mask[i] ):
-            continue
-        
-        vect = ca_cb[:,0] - ca_cb[i,1]
-        vect_length2 = np.sum( np.square( vect ), axis=-1 )
-
-        vect = vect[(vect_length2 < max2) & (vect_length2 > 4)]
-        vect_length2 = vect_length2[(vect_length2 < max2) & (vect_length2 > 4)]
-
-        vect_length = np.sqrt(vect_length2)
-        
-        vect = vect / vect_length[:,None]
-
-        dist_term = np.zeros(len(vect))
-        
-        for j in range(len(vect)):
-            if ( vect_length[j] < 7 ):
-                dist_term[j] = 1
-            elif (vect_length[j] > maxx ):
-                dist_term[j] = 0
-            else:
-                dist_term[j] = -0.23 * vect_length[j] + 2.6
-
-        angle_term = ( np.dot(vect, conevect[i] ) + 0.5 ) / 1.5
-        angle_term[angle_term < 0] = 0
-
-        neighs[i] = np.sum( dist_term * np.square( angle_term ) )
-
-    return neighs
+    return True
 
 
 def fast_pore_score(bd):
@@ -215,7 +159,7 @@ def fast_pore_score(bd):
 
         inds = np.array(nds*len(nds)).reshape(len(nds),len(nds))
         jnds = np.transpose(inds)
-        atoms_vols = 12 * (jnds-inds+1) * (4/3)*pi*c_vdw**3 # change num for symmetry
+        atoms_vols = len(icos_matrices) * (jnds-inds+1) * (4/3)*pi*c_vdw**3 # change num for symmetry
 
         its = np.array(rads*len(rads)).reshape(len(rads),len(rads))
         jts = np.transpose(its)
@@ -239,7 +183,7 @@ def interchain_motif_score(input_pose,icosa_xform_set=icosa_xforms):
     # mask all self interactions
     
     # in motif score code, this appears to be 12 -- TEST
-    dist_threshold = 6
+    dist_threshold = 12
     
     whole = icosahedral_op(input_pose,icosa_xform_set)
     whole_reshape = whole.reshape(int(len(whole)/5),5,4)
@@ -363,7 +307,6 @@ def score_build(input_pose, input_ss=None, icosa_xform_set=icosa_xforms):
         score_wt = 0
 
     return pc_scn, motif_score, pore_score, ic_ms, worst_helix, score_wt
-
 
 
 def test_builder(num_runs = 80000001):
@@ -510,7 +453,6 @@ class tree_builder():
         
         # sublist of xforms for given start
         self.xforms = icosa_xforms
-        self.clashC_xforms = icosa_xforms
         
         # score lists
         self.pc_scns = []
@@ -522,7 +464,8 @@ class tree_builder():
         self.score_lists = [self.pc_scns,self.motif_scores,self.pore_scores,self.icm_scores,self.worst_helices,self.overall_scores]
         
         # general build params
-        self.max_rad = 65
+        self.subunit_checks = 10
+        self.max_rad = 80
         self.max_helix_length = 22
         self.min_helix_length = 9
         self.max_ext_length = self.max_helix_length - 4 # set by max helix length
@@ -630,9 +573,9 @@ class tree_builder():
                 
                 if choice_type == 'e':
                     if len(build_path) == 0: # stub must be 5 residues, so reduce extension by 1
-                        choice = extend_helix(build, choice_end, int(choice_num)-1)
+                        choice = extend_helix(build, choice_end, int(choice_num)-1, zero_ih)
                     else:
-                        choice = extend_helix(build, choice_end, int(choice_num))
+                        choice = extend_helix(build, choice_end, int(choice_num), zero_ih)
                     cc_build = build
                 else:
                     loop_index = int(random.random()*len(binned_loops[int(choice_num)]))
@@ -646,37 +589,34 @@ class tree_builder():
                 # check length, check hash, check clash - accept if all pass
                 if current_length + round(len(choice)/5) <= self.max_residues:
                     if check_hash(choice, self.wnum_hash):
-                        
-                        # add icos op for cages, check addition vs. all
-                        if choice_end == 'C': # add to C
-                            # use different xform set to put chA at end, so that slice point still works
-                            temp_build = icosahedral_op(np.append(cc_build,choice,0),icosa_xform_set=self.clashC_xforms)
+                                                
+                        # check clash of addition with monomer (wait to get all subunits)
+                        if check_clash(cc_build,choice_end,choice,clash_threshold=self.clash_threshold,diameter_threshold=self.diam_threshold):
                             
-                            slice_pt = -len(choice)
+                            if choice_end == 'C': # add to C
+                                temp_build = icosahedral_op(np.append(cc_build,choice,0),icosa_xform_set=self.xforms)
                             
-                            if check_clash(temp_build[:slice_pt],choice_end,temp_build[slice_pt:],clash_threshold=self.clash_threshold,diameter_threshold=self.diam_threshold):
-
+                            else: # add to N
+                                temp_build = icosahedral_op(np.append(choice,cc_build,0),icosa_xform_set=self.xforms)
+                            
+                            subunit_clash = False
+                            # find monomer length to set slice points
+                            mon_len = len(cc_build)+len(choice)
+                            # check subunit clashes
+                            for subunit_i in range(1,self.subunit_checks):
+                                start_pt = (subunit_i - 1)*mon_len
+                                slice_pt = mon_len*subunit_i
+                                if not check_clash_basic(temp_build[start_pt:slice_pt],temp_build[slice_pt:],clash_threshold=self.clash_threshold):
+                                    subunit_clash = True
+                            
+                            if not subunit_clash:
                                 rad_limit = False
                                 for atom in choice:
                                     if sqrt(atom[0]**2+atom[1]**2+atom[2]**2) > self.max_rad:
                                         rad_limit = True
                                 if not rad_limit:
                                     valid_choice = True
-                        
-                        else: # add to N
-                            temp_build = icosahedral_op(np.append(choice,cc_build,0),icosa_xform_set=self.xforms)
-                            
-                            slice_pt = len(choice)
-                            
-                            if check_clash(temp_build[slice_pt:],choice_end,temp_build[:slice_pt],clash_threshold=self.clash_threshold,diameter_threshold=self.diam_threshold):
 
-                                rad_limit = False
-                                for atom in choice:
-                                    if sqrt(atom[0]**2+atom[1]**2+atom[2]**2) > self.max_rad:
-                                        rad_limit = True
-                                if not rad_limit:
-                                    valid_choice = True
-                
                 # update attempts
                 tries += 1
                 
@@ -693,11 +633,11 @@ class tree_builder():
                         # remove loop, re-extend by loop cap helix residues
                         if prev_choice_end == 'C': 
                             cc_build = build[:-len(prev_choice)]
-                            build = np.append(cc_build,extend_helix(cc_build,'C',4),0)
+                            build = np.append(cc_build,extend_helix(cc_build,'C',4, zero_ih),0)
                             build_ss = build_ss[:-round(len(prev_choice)/5)] + 'H'*4
                         else:
                             cc_build = build[len(prev_choice):]
-                            build = np.append(extend_helix(cc_build,'N',4),cc_build,0)
+                            build = np.append(extend_helix(cc_build,'N',4, zero_ih),cc_build,0)
                             build_ss = 'H'*4 + build_ss[round(len(prev_choice)/5):]
                         build_path = build_path[:-2]
                         current_length = round(len(build)/5)
@@ -772,11 +712,11 @@ class tree_builder():
             # remove loop, re-extend by loop cap helix residues
             if prev_choice_end == 'C': 
                 cc_build = build[:-len(prev_choice)]
-                build = np.append(cc_build,extend_helix(cc_build,'C',4),0)
+                build = np.append(cc_build,extend_helix(cc_build,'C',4, zero_ih),0)
                 build_ss = build_ss[:-round(len(prev_choice)/5)] + 'H'*4
             else:
                 cc_build = build[len(prev_choice):]
-                build = np.append(extend_helix(cc_build,'N',4),cc_build,0)
+                build = np.append(extend_helix(cc_build,'N',4, zero_ih),cc_build,0)
                 build_ss = 'H'*4 + build_ss[round(len(prev_choice)/5):]
             build_path = build_path[:-2]
             current_length = round(len(build)/5)
@@ -833,67 +773,50 @@ binned_loops = load_obj('vendor/rl_tree/data/binned_loops_no0')
 def dump_holigomer(npose, chains, out_name):
     slice_len = len(npose)/chains
     sub_name = out_name.split('/')[-1]
-    
-    dump_file = []
+
     chain_ops = ['A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z','0','1','2','3','4','5','6','7','8','9']
-    for i in range(chains):
-        ch_name = f'scratch/scratch_{sub_name}_{i}.pdb'
-        nu.dump_npdb(npose[int(i*slice_len):int((i+1)*slice_len)],ch_name)
+    
+    npose_remain = npose.copy()
+    remain_chains = len(icos_matrices)
+    file_ct = 0
+    
+    while len(npose_remain) > 0:
         
-        # read files, append to new pdb with chains labelled
-        with open(ch_name,'r') as ch_file:        
-            for line in ch_file:        
-                dump_file.append(line[:21]+chain_ops[i]+line[22:])
-    
-    
-    
-    with open(f'{out_name}.pdb', 'w') as f:
-        for item in dump_file:
-            f.write(item)
-    del_paths = glob.glob(f'scratch/scratch_{sub_name}_*.pdb')
-    for dp in del_paths:
-        os.remove(dp)
+        dump_file = []
+        
+        for i in range(min(62,remain_chains)):
+            ch_name = f'scratch/scratch_{sub_name}_{i}.pdb'
+            nu.dump_npdb(npose_remain[int(i*slice_len):int((i+1)*slice_len)],ch_name)
 
+            # read files, append to new pdb with chains labelled
+            with open(ch_name,'r') as ch_file:        
+                for line in ch_file:        
+                    dump_file.append(line[:21]+chain_ops[i]+line[22:])
 
-
-def euler_to_R(phi,theta,psi): # in radians
-    R_x = np.array([[1,         0,                  0     ],
-                    [0,         np.cos(phi), -np.sin(phi) ],
-                    [0,         np.sin(phi), np.cos(phi)  ]
-                    ])
-
-    R_y = np.array([[np.cos(theta),    0,      np.sin(theta)  ],
-                    [0,                1,      0              ],
-                    [-np.sin(theta),   0,      np.cos(theta)  ]
-                    ])
-
-    R_z = np.array([[np.cos(psi),    -np.sin(psi),    0],
-                    [np.sin(psi),    np.cos(psi),     0],
-                    [0,              0,               1]
-                    ])
-
-    R = np.dot(R_z, np.dot( R_y, R_x ))
-
-    return R
-
-
-# In[4]:
+        with open(f'{out_name}_{chain_ops[file_ct]}.pdb', 'w') as f:
+            for item in dump_file:
+                f.write(item)
+                                     
+        del_paths = glob.glob(f'scratch/scratch_{sub_name}_*.pdb')
+        for dp in del_paths:
+            os.remove(dp)
+                       
+        npose_remain = npose_remain[int((61+1)*slice_len):]
+        remain_chains -= 62
+        file_ct += 1
 
 
 def closest_xforms(input_pose):
     
-    n_closest = 12 # 31 works empirically tested, compared to full xform set to see conflict
-    # this number could realistically be lower, given extended monomers probably fail on other metrics
-    # 12 seems to work too -- saw one clash violation at 11, haven't fully tested 12
-    
+    n_closest = 30 # really unclear what this can/should be
         
-    whole = icosahedral_op(input_pose)
+    whole = icosahedral_op(input_pose, icosa_xforms)
     il = int(len(input_pose))
     centroid_1 = np.mean(input_pose,0)[:3]
     
     xform_dists = {}
 
-    for i in range(1,12): # change num for symmetry
+    for i in range(1,len(icos_matrices)): # change num for symmetry
         centroid_i = np.mean(whole[il*i:il*(i+1)],0)[:3]
         dist = np.linalg.norm(centroid_1 - centroid_i)
         xform_dists[i] = dist
@@ -901,9 +824,6 @@ def closest_xforms(input_pose):
     in_order = sorted(xform_dists.items(), key=lambda x:x[1])
 
     return np.array([icosa_xforms[x] for x in [0]+[x[0] for x in in_order[:n_closest]]])
-
-
-# In[5]:
 
 
 def random_init_build(runs):
@@ -940,14 +860,23 @@ def random_init_build(runs):
             if check_hash(pot_start,g.wnum_hash):
 
                 # add reasonable short extension to check too
-                ext = extend_helix(pot_start, 'C', 5) # reasonable?
+                ext = extend_helix(pot_start, 'C', 5, zero_ih) # reasonable?
                 if check_hash(ext, g.wnum_hash):
-            
-                    trial_build = icosahedral_op(np.concatenate((pot_start,ext)))
+                    
+                    temp_xforms = closest_xforms(pot_start)
+                    temp_build = icosahedral_op(np.concatenate((pot_start,ext)),icosa_xform_set=temp_xforms)
+                
+                    subunit_clash = False
+                    # find monomer length to set slice points
+                    mon_len = len(pot_start)+len(ext)
+                    # check subunit clashes
+                    for subunit_i in range(1,g.subunit_checks):
+                        start_pt = (subunit_i - 1)*mon_len
+                        slice_pt = mon_len*subunit_i
+                        if not check_clash_basic(temp_build[start_pt:slice_pt],temp_build[slice_pt:]):
+                            subunit_clash = True
                         
-                    slice_pt = -(len(ext)+len(pot_start))
-                    if check_clash(trial_build[:slice_pt],'C',trial_build[slice_pt:],clash_threshold=g.clash_threshold,diameter_threshold=g.diam_threshold,seq_buff=0):
-
+                    if not subunit_clash:
                         if g.max_rad:
                             radius_limit = False
                             for atom in ext:
@@ -959,8 +888,7 @@ def random_init_build(runs):
                             start = True
 
         g.stub = pot_start
-        g.xforms = closest_xforms(g.stub)
-        g.clashC_xforms = np.append(g.xforms[1:],[g.xforms[0]],0)
+        g.xforms = temp_xforms
         
         # test with x iterations to make sure builds are working
         test_iters = 500
@@ -991,22 +919,21 @@ def random_init_build(runs):
 
                     pc_scn, motif_hits, pore_score, ic_ms, worst_hel, score_weight = score_build(bd,input_ss=bd_ss,icosa_xform_set=g.xforms)
 
-                    if pc_scn >= 0.2 and motif_hits >= 0.9 and pore_score >= 0.3 and ic_ms > 10 and worst_hel > 2.0:
-                        dump_holigomer(icosahedral_op(bd),12,f'outputs/build_{str(pc_scn)[:6]}_{str(motif_hits)[:4]}_{str(pore_score)[:6]}_{str(ic_ms)[:6]}_{str(worst_hel)[:4]}_{str(score_weight)[:8]}')
+                    if pc_scn >= 0.15 and motif_hits >= 0.9 and pore_score >= 0.35 and ic_ms > 10 and worst_hel > 1.7:
+                    #if pc_scn >= 0.2 and motif_hits >= 0.9 and pore_score >= 0.45 and ic_ms > 17 and worst_hel > 2.0:
+                        dump_holigomer(icosahedral_op(bd, icosa_xforms),len(icos_matrices),f'outputs/build_{sym_name}_{stub_rad_str}_{max_rad_str}_{str(pc_scn)[:6]}_{str(motif_hits)[:4]}_{str(pore_score)[:6]}_{str(ic_ms)[:6]}_{str(worst_hel)[:4]}_{str(score_weight)[:8]}')
                         dump_ct += 1
 
 tt = zero_ih.reshape(int(len(zero_ih)/5),5,4)
 stub = tt[7:10].reshape(15,4)
 ori_1res = tt[10:15].reshape(25,4)
 
-stub_radius = 50
+stub_radius = 65
 wnum_hash = []
 g = tree_builder(stub + [0,30,0,0], wnum_hash)
-
-# can also use a mesh to get this
-maxs = [75,75,75]
-mins = [0,0,0]
-
+sym_name = sys.argv[1].split('/')[-1].split('_')[0]
+stub_rad_str = str(stub_radius)
+max_rad_str = str(g.max_rad)
 
 
 for _ in range(99999999):
