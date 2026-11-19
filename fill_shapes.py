@@ -61,7 +61,7 @@ reload(nu)
 
 shape_path = sys.argv[1]
 
-zero_ih = nu.npose_from_file('/opt/conda/envs/env/rl_tree_source/zero_ih_long.pdb')
+zero_ih = nu.npose_from_file('vendor/env/rl_tree_source/zero_ih_long.pdb')
 
 def save_obj(obj, name):
     with open(name + '.pkl', 'wb') as f:
@@ -623,7 +623,7 @@ class tree_builder():
 
 
 # loading binned loops from .pkl file
-binned_loops = load_obj('/opt/conda/envs/env/rl_tree_source/binned_loops_no0')
+binned_loops = load_obj('vendor/env/rl_tree_source/binned_loops_no0')
 
 
 # build_mesh = '../build_vol.obj'

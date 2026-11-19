@@ -55,7 +55,7 @@ import npose_util as nu
 from importlib import reload
 reload(nu)
 
-zero_ih = nu.npose_from_file('/opt/conda/envs/env/rl_tree_source/zero_ih_long.pdb')
+zero_ih = nu.npose_from_file('vendor/env/rl_tree_source/zero_ih_long.pdb')
 
 def save_obj(obj, name):
     with open(name + '.pkl', 'wb') as f:
@@ -89,7 +89,7 @@ def c_op(pt_set,c_num): # Cn symmetry operations
     return np.concatenate(tuple(concat_list))
 
 
-rr = np.load('/opt/conda/envs/env/rl_tree_source/all_loops_bCov.npz', allow_pickle=True)
+rr = np.load('vendor/env/rl_tree_source/all_loops_bCov.npz', allow_pickle=True)
 all_loops = [rr[f] for f in rr.files][0]
     
 
@@ -841,7 +841,7 @@ class tree_builder():
 # save_obj(binned_loops,'binned_loops_no0')
 
 # loading binned loops from .pkl file
-binned_loops = load_obj('/opt/conda/envs/env/rl_tree_source/binned_loops_no0')
+binned_loops = load_obj('vendor/env/rl_tree_source/binned_loops_no0')
 
 def dump_holigomer(npose, chains, out_name):
     slice_len = len(npose)/chains
